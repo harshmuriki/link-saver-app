@@ -1,4 +1,5 @@
-import { AlertCircle, Link2 } from 'lucide-react'
+import { AlertCircle } from 'lucide-react'
+import { LogoMark } from '@/components/logo'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 
@@ -8,7 +9,7 @@ export default function AuthErrorPage() {
       <div className="w-full max-w-sm text-center">
         <div className="flex flex-col items-center mb-6">
           <div className="flex items-center gap-2 mb-6">
-            <Link2 className="h-8 w-8 text-primary" />
+            <LogoMark className="h-8 w-8" />
             <span className="text-2xl font-semibold text-foreground">LinkSaver</span>
           </div>
           

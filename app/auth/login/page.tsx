@@ -2,7 +2,8 @@
 
 import { Button } from '@/components/ui/button'
 import { createClient } from '@/lib/supabase/client'
-import { Link2, Loader2 } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
+import { LogoMark } from '@/components/logo'
 import { useState } from 'react'
 
 // Sign-in goes through the self-hosted Supabase's custom OIDC provider, which
@@ -39,7 +40,7 @@ export default function LoginPage() {
       <div className="w-full max-w-sm">
         <div className="flex flex-col items-center mb-8">
           <div className="flex items-center gap-2 mb-2">
-            <Link2 className="h-8 w-8 text-primary" />
+            <LogoMark className="h-8 w-8" />
             <span className="text-2xl font-semibold text-foreground">LinkSaver</span>
           </div>
           <p className="text-muted-foreground text-sm">Sign in to your account</p>

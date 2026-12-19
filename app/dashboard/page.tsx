@@ -2,7 +2,6 @@
 
 import { LinkCard } from '@/components/link-card'
 import { LinkFilters } from '@/components/link-filters'
-import { StatsCards } from '@/components/stats-cards'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { mergeAndSortCategorySlugs } from '@/lib/categories'
@@ -265,7 +264,7 @@ export default function DashboardPage() {
         } else {
           setLinks(prev =>
             prev.map(link =>
-              link.id === id ? { ...link, category: prevCategory } : link
+              link.id === id ? { ...link, category: prevCategory ?? null } : link
             )
           )
         }
@@ -332,12 +331,12 @@ export default function DashboardPage() {
 
   return (
     <div>
-      <div className="mb-6">
-        <h1 className="text-2xl font-semibold text-foreground">Your Links</h1>
-        <p className="text-muted-foreground">Manage and organize your saved links</p>
+      <div className="mb-5">
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Links</h1>
+        <p className="mt-1 text-sm text-muted-foreground" aria-live="polite">
+          {stats ? statsSummary(stats) : '\u00a0'}
+        </p>
       </div>
-
-      <StatsCards stats={stats} />
 
       <LinkFilters
         search={search}
@@ -351,40 +350,59 @@ export default function DashboardPage() {
       />
 
       {showNoSnapshotBanner && !loading && (
-        <div className="mb-6 rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
-          Summaries appear after tonight&apos;s sync.
-        </div>
+        <p className="mb-4 text-sm text-muted-foreground">
+          Summaries and topics appear after the nightly sync.
+        </p>
       )}
 
       {loading ? (
         <div className="space-y-4">
           {[...Array(5)].map((_, i) => (
-            <Skeleton key={i} className="h-28 w-full" />
+            <Skeleton key={i} className="h-36 w-full rounded-lg" />
           ))}
         </div>
       ) : links.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-16 text-center">
-          <Inbox className="h-12 w-12 text-muted-foreground mb-4" />
-          <h3 className="text-lg font-medium text-foreground mb-1">No links yet</h3>
-          <p className="text-sm text-muted-foreground max-w-sm">
-            Save links using the API or Apple Shortcuts. Check the API Key page for setup instructions.
-          </p>
+        <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border py-16 text-center">
+          <Inbox className="mb-4 h-10 w-10 text-muted-foreground" />
+          {search || filter !== 'all' ? (
+            <>
+              <h3 className="mb-1 font-medium text-foreground">No links match</h3>
+              <p className="mb-4 max-w-sm text-sm text-muted-foreground">
+                Try a different search or filter.
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setSearch('')
+                  setFilter('all')
+                }}
+              >
+                Show all links
+              </Button>
+            </>
+          ) : (
+            <>
+              <h3 className="mb-1 font-medium text-foreground">No links yet</h3>
+              <p className="max-w-sm text-sm text-muted-foreground">
+                Save one from the iPhone share sheet with your Shortcut. The API Key page
+                shows how to set it up.
+              </p>
+            </>
+          )}
         </div>
       ) : (
         <>
           {isDayGrouped ? (
             <div className="space-y-8">
               {dayGroups.map(group => (
-                <section key={group.key}>
-                  <div className="flex items-baseline gap-2 mb-3">
-                    <h2 className="text-lg font-semibold text-foreground">
-                      {dayHeader(group.date)}
-                    </h2>
-                    <span className="text-sm text-muted-foreground">
-                      {group.items.length}{' '}
-                      {group.items.length === 1 ? 'link' : 'links'}
+                <section key={group.key} aria-label={dayHeader(group.date)}>
+                  <h2 className="mb-3 flex items-baseline gap-2 text-sm font-medium text-muted-foreground">
+                    <span className="text-foreground">{dayHeader(group.date)}</span>
+                    <span>
+                      {group.items.length} {group.items.length === 1 ? 'link' : 'links'}
                     </span>
-                  </div>
+                  </h2>
                   <div className="space-y-3">
                     {group.items.map(link => (
                       <LinkCard
@@ -413,7 +431,7 @@ export default function DashboardPage() {
                   onToggleRead={handleToggleRead}
                   onSetCategory={handleSetCategory}
                   onDelete={handleDelete}
-                        onDigest={handleDigest}
+                  onDigest={handleDigest}
                   enrichment={getEnrichment(link)}
                   hasSnapshot={snapshot !== null}
                 />
@@ -423,7 +441,7 @@ export default function DashboardPage() {
 
           {/* Pagination */}
           {totalPages > 1 && (
-            <div className="flex items-center justify-center gap-2 mt-6">
+            <div className="mt-8 flex items-center justify-center gap-2">
               <Button
                 variant="outline"
                 size="sm"
@@ -451,4 +469,14 @@ export default function DashboardPage() {
       )}
     </div>
   )
+}
+
+/** One-line overview, e.g. "527 saved · 12 unread · 3 this week". */
+function statsSummary(stats: LinkStats): string {
+  const parts = [`${stats.total_links.toLocaleString()} saved`]
+  parts.push(stats.unread_links > 0 ? `${stats.unread_links} unread` : 'all read')
+  if (stats.favorite_links > 0)
+    parts.push(`${stats.favorite_links} ${stats.favorite_links === 1 ? 'favorite' : 'favorites'}`)
+  if (stats.links_this_week > 0) parts.push(`${stats.links_this_week} this week`)
+  return parts.join(' · ')
 }
