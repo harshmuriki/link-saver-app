@@ -71,7 +71,7 @@ export default function MapPage() {
   }, [apiKey])
 
   return (
-    <div className="flex h-[calc(100vh-8.5rem)] flex-col">
+    <div className="flex h-[calc(100dvh-12.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] sm:h-[calc(100vh-8.5rem)] flex-col">
       <div className="mb-6">
         <h1 className="text-2xl font-semibold text-foreground">Map</h1>
         <p className="text-muted-foreground">
