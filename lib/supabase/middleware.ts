@@ -3,6 +3,16 @@ import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from '@/lib/supabase/env'
 import { NextResponse, type NextRequest } from 'next/server'
 
 export async function updateSession(request: NextRequest) {
+  // Cloudflare serves the site over plain HTTP too. Pocket ID sign-in only
+  // returns to https://links.harshmuriki.com (Supabase's redirect allowlist),
+  // so an http:// page would send people to Supabase's own site instead.
+  if (request.headers.get('x-forwarded-proto') === 'http') {
+    const url = request.nextUrl.clone()
+    url.protocol = 'https:'
+    url.port = ''
+    return NextResponse.redirect(url, 308)
+  }
+
   let supabaseResponse = NextResponse.next({
     request,
   })
@@ -33,6 +43,13 @@ export async function updateSession(request: NextRequest) {
   const {
     data: { user },
   } = await supabase.auth.getUser()
+
+  // The site root has no page of its own: go to the links or to sign-in.
+  if (request.nextUrl.pathname === '/') {
+    const url = request.nextUrl.clone()
+    url.pathname = user ? '/dashboard' : '/auth/login'
+    return NextResponse.redirect(url)
+  }
 
   // Protect dashboard routes - redirect to login if not authenticated
   if (
