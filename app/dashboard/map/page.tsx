@@ -23,6 +23,7 @@ const MemoryGraph = dynamic(
 export default function MapPage() {
   const [apiKey, setApiKey] = useState<string | null>(null)
   const [snapshot, setSnapshot] = useState<GraphSnapshot | null>(null)
+  const [updatedAt, setUpdatedAt] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -54,9 +55,10 @@ export default function MapPage() {
 
     fetch(`/api/graph-snapshot?api_key=${apiKey}`)
       .then(res => (res.ok ? res.json() : Promise.reject(new Error('bad status'))))
-      .then((json: { data: GraphSnapshot | null }) => {
+      .then((json: { data: GraphSnapshot | null; generated_at?: string }) => {
         if (cancelled) return
         setSnapshot(json.data)
+        setUpdatedAt(json.generated_at ?? json.data?.generated_at ?? null)
         setLoading(false)
       })
       .catch(() => {
@@ -72,10 +74,12 @@ export default function MapPage() {
 
   return (
     <div className="flex h-[calc(100dvh-12.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] sm:h-[calc(100vh-8.5rem)] flex-col">
-      <div className="mb-6">
+      <div className="mb-4">
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">Map</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          How your saved links connect through shared topics, concepts and people. Click a dot for details.
+          {snapshot
+            ? mapSummary(snapshot, updatedAt)
+            : 'How your saved links connect through shared topics and people.'}
         </p>
       </div>
 
@@ -97,7 +101,7 @@ export default function MapPage() {
               No memory map yet
             </h3>
             <p className="text-sm text-muted-foreground max-w-sm">
-              No memory map yet — it builds after tonight&apos;s sync.
+              It&apos;s built from your saved links by the nightly sync.
             </p>
           </div>
         ) : (
@@ -110,4 +114,20 @@ export default function MapPage() {
       </div>
     </div>
   )
+}
+
+/** e.g. "514 links and 616 topics · updated Dec 19". */
+function mapSummary(snapshot: GraphSnapshot, updatedAt: string | null): string {
+  let links = 0
+  let topics = 0
+  for (const n of snapshot.nodes) {
+    if (n.type === 'source') links++
+    else if (n.type === 'topic') topics++
+  }
+  const parts = [`${links.toLocaleString()} links and ${topics.toLocaleString()} topics`]
+  const date = updatedAt ? new Date(updatedAt) : null
+  if (date && !Number.isNaN(date.getTime())) {
+    parts.push(`updated ${date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`)
+  }
+  return parts.join(' · ')
 }
