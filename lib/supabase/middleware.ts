@@ -6,11 +6,15 @@ export async function updateSession(request: NextRequest) {
   // Cloudflare serves the site over plain HTTP too. Pocket ID sign-in only
   // returns to https://links.harshmuriki.com (Supabase's redirect allowlist),
   // so an http:// page would send people to Supabase's own site instead.
-  if (request.headers.get('x-forwarded-proto') === 'http') {
-    const url = request.nextUrl.clone()
-    url.protocol = 'https:'
-    url.port = ''
-    return NextResponse.redirect(url, 308)
+  // Only trust Cloudflare's own scheme header: Next marks every plain local
+  // request (e.g. the container health check) as x-forwarded-proto http.
+  // Build the target from Host, since nextUrl carries the server's bind
+  // address (0.0.0.0) once its protocol is changed.
+  const cfScheme = request.headers.get('cf-visitor')?.match(/"scheme":"(\w+)"/)?.[1]
+  const host = request.headers.get('host')
+  if (cfScheme === 'http' && host) {
+    const { pathname, search } = request.nextUrl
+    return NextResponse.redirect(`https://${host}${pathname}${search}`, 308)
   }
 
   let supabaseResponse = NextResponse.next({
