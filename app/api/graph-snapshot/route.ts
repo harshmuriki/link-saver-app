@@ -62,7 +62,7 @@ export async function POST(request: NextRequest) {
 
   const supabase = createAdminClient()
 
-  const { error } = await supabase.from('graph_snapshots').upsert(
+  const { error } = await supabase.from('linksaver_graph_snapshots').upsert(
     {
       user_id: auth.user.id,
       data: body,
@@ -94,7 +94,7 @@ export async function GET(request: NextRequest) {
   const supabase = createAdminClient()
 
   const { data: row, error } = await supabase
-    .from('graph_snapshots')
+    .from('linksaver_graph_snapshots')
     .select('data, generated_at')
     .eq('user_id', auth.user.id)
     .maybeSingle()

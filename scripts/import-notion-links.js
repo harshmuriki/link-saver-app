@@ -43,7 +43,7 @@ async function importLinks(userId) {
       } catch {}
 
       const { error } = await supabase
-        .from('links')
+        .from('linksaver_links')
         .upsert({
           user_id: userId,
           url: link.url,
@@ -86,7 +86,7 @@ async function main() {
   if (!userId) {
     // Get the first user's ID
     const { data: users, error } = await supabase
-      .from('users')
+      .from('linksaver_users')
       .select('id, email')
       .limit(1)
     

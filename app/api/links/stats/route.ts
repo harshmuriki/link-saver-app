@@ -12,7 +12,7 @@ export async function GET(request: NextRequest) {
 
   // Get all links for the user
   const { data: links, error } = await supabase
-    .from('links')
+    .from('linksaver_links')
     .select('id, is_read, is_favorite, domain, created_at')
     .eq('user_id', auth.user.id)
 

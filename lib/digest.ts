@@ -28,7 +28,7 @@ const FETCH_TIMEOUT_MS = 8_000
 
 export type DigestErrorCode =
   | 'not_configured' // no OpenAI API key on the server
-  | 'no_column' // links.digest migration not applied
+  | 'no_column' // linksaver_links.digest migration not applied
   | 'refused' // the model declined to summarize
   | 'failed'
 
@@ -333,7 +333,7 @@ export async function digestLink(link: Link): Promise<Link> {
 
   const supabase = createAdminClient()
   const { data, error } = await supabase
-    .from('links')
+    .from('linksaver_links')
     .update({ digest, digest_at: digest.generated_at })
     .eq('id', link.id)
     .eq('user_id', link.user_id)
@@ -345,7 +345,7 @@ export async function digestLink(link: Link): Promise<Link> {
     if (error.code === 'PGRST204' || error.code === '42703') {
       throw new DigestError(
         'no_column',
-        'The links.digest column is missing. Apply supabase/migrations/20261218120000_link_digests.sql.'
+        'The linksaver_links.digest column is missing. Apply the migrations in supabase/migrations/.'
       )
     }
     throw new DigestError('failed', error.message)

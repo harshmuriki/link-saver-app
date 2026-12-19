@@ -14,11 +14,8 @@ export default function Home() {
               <span className="font-semibold text-foreground">LinkSaver</span>
             </div>
             <div className="flex items-center gap-2">
-              <Button variant="ghost" size="sm" asChild>
-                <Link href="/auth/login">Sign in</Link>
-              </Button>
               <Button size="sm" asChild>
-                <Link href="/auth/sign-up">Get Started</Link>
+                <Link href="/auth/login">Sign in</Link>
               </Button>
             </div>
           </div>
@@ -39,13 +36,10 @@ export default function Home() {
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
             <Button size="lg" asChild>
-              <Link href="/auth/sign-up">
-                Start Saving Links
+              <Link href="/auth/login">
+                Sign in with Pocket ID
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Link>
-            </Button>
-            <Button variant="outline" size="lg" asChild>
-              <Link href="/auth/login">Sign in</Link>
             </Button>
           </div>
         </div>
@@ -134,11 +128,11 @@ export default function Home() {
             Ready to start saving links?
           </h2>
           <p className="text-muted-foreground mb-8">
-            Create a free account and start organizing your links in seconds.
+            Sign in with your Pocket ID account to get started.
           </p>
           <Button size="lg" asChild>
-            <Link href="/auth/sign-up">
-              Create Account
+            <Link href="/auth/login">
+              Sign in
               <ArrowRight className="ml-2 h-4 w-4" />
             </Link>
           </Button>

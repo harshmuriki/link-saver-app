@@ -86,7 +86,7 @@ async function importLinks() {
 
     // Use upsert to handle duplicates (update if URL already exists for user)
     const { data, error } = await supabase
-      .from('links')
+      .from('linksaver_links')
       .upsert(linksToInsert, { 
         onConflict: 'user_id,url',
         ignoreDuplicates: false 

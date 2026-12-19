@@ -12,7 +12,7 @@ export async function GET(request: NextRequest) {
   const supabase = createAdminClient()
 
   const { data, error } = await supabase
-    .from('links')
+    .from('linksaver_links')
     .select('category')
     .eq('user_id', auth.user.id)
     .not('category', 'is', null)
@@ -26,7 +26,7 @@ export async function GET(request: NextRequest) {
     .filter((c): c is string => typeof c === 'string' && c.length > 0)
 
   const { data: savedCats, error: ucError } = await supabase
-    .from('user_categories')
+    .from('linksaver_user_categories')
     .select('slug')
     .eq('user_id', auth.user.id)
 
