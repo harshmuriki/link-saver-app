@@ -2,26 +2,30 @@
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import {
-  categoryLabel,
-  isBuiltinCategorySlug,
-} from '@/lib/categories'
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { categoryLabel } from '@/lib/categories'
 import { detectLinkType, LINK_TYPE_SPECS, LinkType } from '@/lib/link-types'
+import { decodeEntities } from '@/lib/text'
 import { DigestVerdict, Link, LinkCategory, LinkEnrichment } from '@/lib/types'
+import { cn } from '@/lib/utils'
 import {
-  BookOpenCheck,
+  Check,
+  ChevronDown,
   Code2,
-  ExternalLink,
   FileText,
-  Globe,
   GraduationCap,
-  Info,
-  Lightbulb,
   Link2,
   Loader2,
   type LucideIcon,
   PlayCircle,
+  RotateCcw,
   Sparkles,
   Star,
   Tag,
@@ -45,6 +49,29 @@ const VERDICTS: Record<DigestVerdict, { label: string; className: string }> = {
   skip: { label: 'Skip', className: 'text-muted-foreground' },
 }
 
+/** Text colour for a category label; built-ins keep their familiar colours. */
+function categoryTone(slug: string): string {
+  if (slug === 'general_info') return 'text-blue-400'
+  if (slug === 'try_implementing') return 'text-amber-400'
+  return 'text-violet-400'
+}
+
+const MAX_TOPICS = 4
+
+function formatDate(dateString: string): string {
+  const date = new Date(dateString)
+  return date.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: date.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined,
+  })
+}
+
+/** "example.com/some/path" for links saved without a title. */
+function shortUrl(url: string): string {
+  return url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')
+}
+
 interface LinkCardProps {
   link: Link
   categoryOptions: string[]
@@ -55,7 +82,7 @@ interface LinkCardProps {
   onDigest: (id: string) => Promise<void>
   /** AI enrichment for this link, when a graph snapshot has processed it. */
   enrichment?: LinkEnrichment
-  /** Whether a graph snapshot exists at all (even if this link has no enrichment yet). */
+  /** Kept for callers; the card no longer shows a "not processed" note. */
   hasSnapshot?: boolean
 }
 
@@ -67,14 +94,17 @@ export const LinkCard = memo(function LinkCard({
   onDelete,
   onDigest,
   enrichment,
-  hasSnapshot,
 }: LinkCardProps) {
   const digest = link.digest ?? null
-  // The digest is written for triage, so it wins over the snapshot summary.
-  const summary = digest?.gist || enrichment?.summary?.trim()
-  const topics = enrichment?.topics ?? []
   const linkType: LinkType = digest?.type ?? detectLinkType(link.url)
   const TypeIcon = TYPE_ICONS[linkType]
+  const title = decodeEntities(link.title)?.trim() || shortUrl(link.url)
+  // The digest is written for triage, so it wins over the map summary, which
+  // wins over the page's own description.
+  const summary = decodeEntities(
+    digest?.gist || enrichment?.summary?.trim() || link.description
+  )
+  const topics = enrichment?.topics ?? []
   const [digesting, setDigesting] = useState(false)
   const [digestError, setDigestError] = useState<string | null>(null)
 
@@ -89,269 +119,216 @@ export const LinkCard = memo(function LinkCard({
       setDigesting(false)
     }
   }, [link.id, onDigest])
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString)
-    return date.toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year:
-        date.getFullYear() !== new Date().getFullYear()
-          ? 'numeric'
-          : undefined,
-      hour: 'numeric',
-      minute: '2-digit',
-    })
-  }
 
-  const handleCardClick = useCallback(
-    (e: React.MouseEvent) => {
-      const target = e.target as HTMLElement
-      if (target.closest('button') || target.closest('a')) return
-      onToggleRead(link.id, !link.is_read)
-    },
+  const toggleRead = useCallback(
+    () => onToggleRead(link.id, !link.is_read),
     [link.id, link.is_read, onToggleRead]
   )
 
-  const handlePickCategory = useCallback(
-    (slug: LinkCategory) => {
-      onSetCategory(link.id, slug)
-    },
+  const pickCategory = useCallback(
+    (value: string) => onSetCategory(link.id, value === '' ? null : value),
     [link.id, onSetCategory]
   )
 
-  const toggleOrPick = useCallback(
-    (slug: string) => {
-      onSetCategory(link.id, link.category === slug ? null : slug)
-    },
-    [link.id, link.category, onSetCategory]
-  )
-
-  const handleDelete = useCallback(() => {
-    onDelete(link.id)
-  }, [link.id, onDelete])
+  const handleDelete = useCallback(() => onDelete(link.id), [link.id, onDelete])
 
   return (
-    <Card
-      className={`group relative overflow-hidden transition-all duration-150 cursor-pointer hover:ring-1 hover:ring-primary/30 ${link.is_read ? 'opacity-50 bg-muted/30' : ''}`}
-      onClick={handleCardClick}
-    >
-      <div className="flex gap-4 p-4">
-        <div className="flex-shrink-0">
-          {link.image_url ? (
-            <div className="w-20 h-20 rounded-md overflow-hidden bg-muted">
-              <Image
-                src={link.image_url}
-                alt=""
-                width={80}
-                height={80}
-                className="w-full h-full object-cover"
-                unoptimized
+    <article className="rounded-lg border border-border bg-card p-4 transition-colors hover:border-foreground/20">
+      <div className="flex gap-3">
+        {link.image_url ? (
+          <div className="h-14 w-14 shrink-0 overflow-hidden rounded-md bg-muted">
+            <Image
+              src={link.image_url}
+              alt=""
+              width={56}
+              height={56}
+              className="h-full w-full object-cover"
+              unoptimized
+            />
+          </div>
+        ) : (
+          <div
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-secondary text-muted-foreground"
+            title={LINK_TYPE_SPECS[linkType].label}
+          >
+            <TypeIcon className="h-4 w-4" />
+          </div>
+        )}
+
+        <div className="min-w-0 flex-1">
+          <a
+            href={link.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={cn(
+              'line-clamp-2 break-words font-medium leading-snug transition-colors hover:text-primary',
+              link.is_read ? 'text-muted-foreground' : 'text-foreground'
+            )}
+          >
+            {!link.is_read && (
+              <span
+                className="mr-2 inline-block h-2 w-2 -translate-y-px rounded-full bg-primary align-middle"
+                aria-label="Unread"
               />
+            )}
+            {title}
+          </a>
+
+          <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+            {link.domain && <span>{link.domain}</span>}
+            {link.domain && <span aria-hidden="true">·</span>}
+            <span>{LINK_TYPE_SPECS[linkType].label}</span>
+            <span aria-hidden="true">·</span>
+            <time dateTime={link.created_at}>{formatDate(link.created_at)}</time>
+            {link.category && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className={cn('inline-flex items-center gap-1', categoryTone(link.category))}>
+                  <Tag className="h-3 w-3" />
+                  {categoryLabel(link.category)}
+                </span>
+              </>
+            )}
+            {link.is_favorite && (
+              <Star className="ml-0.5 h-3 w-3 fill-yellow-500 text-yellow-500" aria-label="Favorite" />
+            )}
+          </p>
+
+          {summary && (
+            <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-foreground/80">
+              {summary}
+            </p>
+          )}
+
+          {digest && (
+            <div className="mt-2 space-y-1.5 text-sm text-muted-foreground">
+              <p>
+                <Badge
+                  variant="outline"
+                  className={cn('mr-1.5 font-normal', VERDICTS[digest.verdict].className)}
+                >
+                  {VERDICTS[digest.verdict].label}
+                </Badge>
+                {digest.why}
+              </p>
+              {digest.points.length > 0 && (
+                <dl className="space-y-0.5 border-l border-border pl-3">
+                  {digest.points.map(point => (
+                    <div key={point.label}>
+                      <dt className="inline font-medium text-foreground/80">{point.label}: </dt>
+                      <dd className="inline">{point.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+              {digest.partial && (
+                <p className="text-xs italic text-muted-foreground/70">
+                  Based on limited text from the page.
+                </p>
+              )}
             </div>
-          ) : (
-            <div className="w-20 h-20 rounded-md bg-muted flex items-center justify-center">
-              <Globe className="h-8 w-8 text-muted-foreground" />
+          )}
+
+          {topics.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {topics.slice(0, MAX_TOPICS).map((topic, i) => (
+                <span
+                  key={`${topic}-${i}`}
+                  className="rounded bg-secondary px-1.5 py-0.5 text-xs text-muted-foreground"
+                >
+                  {topic}
+                </span>
+              ))}
+              {topics.length > MAX_TOPICS && (
+                <span className="px-1 py-0.5 text-xs text-muted-foreground">
+                  +{topics.length - MAX_TOPICS}
+                </span>
+              )}
             </div>
           )}
         </div>
-
-        <div className="flex-1 min-w-0">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0 flex-1">
-              <a
-                href={link.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-medium text-foreground hover:text-primary transition-colors line-clamp-1 flex items-center gap-1"
-              >
-                {link.title || link.url}
-                <ExternalLink className="h-3 w-3 flex-shrink-0 opacity-50" />
-              </a>
-              {digest ? (
-                <div className="mt-1.5 space-y-1.5 text-sm">
-                  <p className="text-foreground/90">{digest.gist}</p>
-                  <p className="text-muted-foreground">
-                    <Badge
-                      variant="outline"
-                      className={`mr-1.5 font-normal ${VERDICTS[digest.verdict].className}`}
-                    >
-                      {VERDICTS[digest.verdict].label}
-                    </Badge>
-                    {digest.why}
-                  </p>
-                  {digest.points.length > 0 && (
-                    <dl className="space-y-0.5 border-l border-border pl-3 text-muted-foreground">
-                      {digest.points.map(point => (
-                        <div key={point.label}>
-                          <dt className="inline font-medium text-foreground/80">
-                            {point.label}:{' '}
-                          </dt>
-                          <dd className="inline">{point.value}</dd>
-                        </div>
-                      ))}
-                    </dl>
-                  )}
-                  {digest.partial && (
-                    <p className="text-xs text-muted-foreground/60 italic">
-                      Based on limited text from the page.
-                    </p>
-                  )}
-                </div>
-              ) : summary ? (
-                <p className="text-sm text-muted-foreground mt-1 line-clamp-2">
-                  {summary}
-                </p>
-              ) : hasSnapshot ? (
-                <p className="text-xs text-muted-foreground/60 italic mt-1">
-                  Not yet processed
-                </p>
-              ) : (
-                link.description && (
-                  <p className="text-sm text-muted-foreground mt-1 line-clamp-2">
-                    {link.description}
-                  </p>
-                )
-              )}
-              {topics.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 mt-2">
-                  {topics.map(topic => (
-                    <Badge key={topic} variant="outline" className="font-normal">
-                      {topic}
-                    </Badge>
-                  ))}
-                </div>
-              )}
-              <div className="flex items-center gap-3 mt-2 text-xs text-muted-foreground flex-wrap">
-                <span className="inline-flex items-center gap-1 text-foreground/70">
-                  <TypeIcon className="h-3 w-3" />
-                  {LINK_TYPE_SPECS[linkType].label}
-                </span>
-                {link.is_read && (
-                  <span className="inline-flex items-center gap-1 text-green-500">
-                    <BookOpenCheck className="h-3 w-3" />
-                    Read
-                  </span>
-                )}
-                {link.domain && (
-                  <span className="flex items-center gap-1">
-                    <Globe className="h-3 w-3" />
-                    {link.domain}
-                  </span>
-                )}
-                <span>{formatDate(link.created_at)}</span>
-                {link.is_favorite && (
-                  <Star className="h-3 w-3 text-yellow-500 fill-yellow-500" />
-                )}
-                {link.category === 'general_info' && (
-                  <span className="inline-flex items-center gap-1 text-blue-400">
-                    <Info className="h-3 w-3" />
-                    Info
-                  </span>
-                )}
-                {link.category === 'try_implementing' && (
-                  <span className="inline-flex items-center gap-1 text-amber-400">
-                    <Lightbulb className="h-3 w-3" />
-                    Try it
-                  </span>
-                )}
-                {link.category &&
-                  !isBuiltinCategorySlug(link.category) &&
-                  link.category.length > 0 && (
-                    <span className="inline-flex items-center gap-1 text-violet-400">
-                      <Tag className="h-3 w-3" />
-                      {categoryLabel(link.category)}
-                    </span>
-                  )}
-              </div>
-            </div>
-          </div>
-        </div>
       </div>
 
-      <div
-        className="flex items-center gap-2 px-4 pb-3 pt-0"
-        onClick={e => e.stopPropagation()}
-      >
-        <div className="min-w-0 flex-1 overflow-x-auto [scrollbar-width:thin]">
-          <div
-            className="flex flex-nowrap items-center gap-1 pb-0.5"
-            role="toolbar"
-            aria-label="Categories"
-          >
-            <Button
-              type="button"
-              variant={link.category === null ? 'secondary' : 'ghost'}
-              size="sm"
-              className="h-7 shrink-0 px-2 text-xs whitespace-nowrap"
-              onClick={() => handlePickCategory(null)}
-            >
-              None
+      <div className="-mx-2 mt-3 flex items-center gap-0.5 border-t border-border px-0 pt-2 sm:mx-0 sm:gap-1">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="h-8 px-2 text-xs"
+          onClick={toggleRead}
+        >
+          {link.is_read ? (
+            <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+          ) : (
+            <Check className="mr-1.5 h-3.5 w-3.5" />
+          )}
+          {link.is_read ? 'Mark unread' : 'Mark as read'}
+        </Button>
+
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button type="button" variant="ghost" size="sm" className="h-8 px-2 text-xs">
+              <Tag className="mr-1.5 h-3.5 w-3.5" />
+              <span className="max-w-[7rem] truncate">
+                {link.category ? categoryLabel(link.category) : 'Category'}
+              </span>
+              <ChevronDown className="ml-1 h-3 w-3 opacity-60" />
             </Button>
-            {categoryOptions.map(slug => (
-              <Button
-                type="button"
-                key={slug}
-                variant={link.category === slug ? 'secondary' : 'ghost'}
-                size="sm"
-                className={`h-7 shrink-0 px-2 text-xs whitespace-nowrap ${
-                  slug === 'general_info'
-                    ? 'text-blue-400'
-                    : slug === 'try_implementing'
-                      ? 'text-amber-400'
-                      : ''
-                }`}
-                onClick={() => toggleOrPick(slug)}
-              >
-                {slug === 'general_info' && (
-                  <Info className="h-3.5 w-3.5 mr-1 shrink-0" />
-                )}
-                {slug === 'try_implementing' && (
-                  <Lightbulb className="h-3.5 w-3.5 mr-1 shrink-0" />
-                )}
-                {slug !== 'general_info' && slug !== 'try_implementing' && (
-                  <Tag className="h-3.5 w-3.5 mr-1 shrink-0 opacity-70" />
-                )}
-                {categoryLabel(slug)}
-              </Button>
-            ))}
-          </div>
-        </div>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-48">
+            <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+              Category
+            </DropdownMenuLabel>
+            <DropdownMenuRadioGroup value={link.category ?? ''} onValueChange={pickCategory}>
+              <DropdownMenuRadioItem value="">None</DropdownMenuRadioItem>
+              {categoryOptions.map(slug => (
+                <DropdownMenuRadioItem key={slug} value={slug}>
+                  {categoryLabel(slug)}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
 
         {!digest && (
           <Button
             type="button"
             variant="ghost"
             size="sm"
-            className="h-7 shrink-0 px-2 text-xs"
+            className="h-8 px-2 text-xs"
             onClick={handleDigest}
             disabled={digesting}
+            aria-label="Summarize with AI"
+            title="Summarize with AI"
           >
             {digesting ? (
-              <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" />
+              <Loader2 className="h-3.5 w-3.5 animate-spin sm:mr-1.5" />
             ) : (
-              <Sparkles className="h-3.5 w-3.5 mr-1" />
+              <Sparkles className="h-3.5 w-3.5 sm:mr-1.5" />
             )}
-            {digesting ? 'Summarizing' : 'Summarize'}
+            {/* Icon-only on phones so the row fits one line. */}
+            <span className="hidden sm:inline">{digesting ? 'Summarizing…' : 'Summarize'}</span>
           </Button>
         )}
 
         <Button
           type="button"
           variant="ghost"
-          size="sm"
-          className="h-7 shrink-0 px-2 text-xs text-destructive hover:text-destructive hover:bg-destructive/10"
+          size="icon"
+          className="ml-auto h-8 w-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
           onClick={handleDelete}
+          aria-label="Delete link"
+          title="Delete link"
         >
-          <Trash2 className="h-3.5 w-3.5 mr-1" />
-          Delete
+          <Trash2 className="h-4 w-4" />
         </Button>
       </div>
 
       {digestError && (
-        <p className="px-4 pb-3 text-xs text-destructive" role="alert">
+        <p className="mt-2 text-xs text-destructive" role="alert">
           {digestError}
         </p>
       )}
-    </Card>
+    </article>
   )
 })

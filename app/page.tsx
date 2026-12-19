@@ -1,5 +1,6 @@
 import { Button } from '@/components/ui/button'
-import { ArrowRight, Download, Link2, Smartphone, Zap } from 'lucide-react'
+import { ArrowRight, Download, Smartphone, Zap } from 'lucide-react'
+import { LogoMark } from '@/components/logo'
 import Link from 'next/link'
 
 export default function Home() {
@@ -10,7 +11,7 @@ export default function Home() {
         <div className="container mx-auto px-4 max-w-6xl">
           <div className="flex items-center justify-between h-14">
             <div className="flex items-center gap-2">
-              <Link2 className="h-5 w-5 text-primary" />
+              <LogoMark />
               <span className="font-semibold text-foreground">LinkSaver</span>
             </div>
             <div className="flex items-center gap-2">
@@ -144,7 +145,7 @@ export default function Home() {
         <div className="container mx-auto max-w-6xl">
           <div className="flex items-center justify-between text-sm text-muted-foreground">
             <div className="flex items-center gap-2">
-              <Link2 className="h-4 w-4 text-primary" />
+              <LogoMark className="h-4 w-4" />
               <span>LinkSaver</span>
             </div>
             <p>Built with Supabase and Next.js</p>

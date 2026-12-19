@@ -1,3 +1,5 @@
+import { decodeEntities } from '@/lib/text'
+
 export interface LinkMetadata {
   title: string | null
   description: string | null
@@ -56,8 +58,8 @@ export async function fetchUrlMetadata(url: string): Promise<LinkMetadata> {
     }
 
     return {
-      title: title?.trim() || null,
-      description: description?.trim() || null,
+      title: decodeEntities(title?.trim() || null),
+      description: decodeEntities(description?.trim() || null),
       image_url,
       domain,
     }

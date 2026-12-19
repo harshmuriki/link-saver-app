@@ -85,6 +85,8 @@ Two separate axes describe a link: its **category** (what the user intends to do
 
 - `components/ui/` is generated shadcn/ui (style `new-york`, see `components.json`); app-specific components sit directly in `components/`.
 - `app/globals.css` is the stylesheet actually imported; `styles/globals.css` is an unused v0 leftover.
+- The logo is `components/logo.tsx` (`LogoMark` / `Logo`, an SVG bookmark with a node hole, drawn in `currentColor`). The PNG icons in `public/` are generated from the same path by `scripts/render-icons.sh`; rerun it after changing the mark.
+- Scraped titles and descriptions can contain HTML entities. `decodeEntities` (`lib/text.ts`) runs when metadata is saved and again when cards render (older rows are still encoded); use it for any new place that shows scraped text.
 - Import alias `@/*` maps to the repo root.
 - The site is used as an iOS home-screen app ("Add to Home Screen"): `app/manifest.ts` + `appleWebApp`/`viewport` in `app/layout.tsx`, icons in `public/`. It runs full-screen under the status bar, so fixed/sticky chrome must pad with the `pt-safe` / `pb-safe` utilities (`app/globals.css`). Below `sm`, navigation is the bottom tab bar in `components/dashboard-nav.tsx`; design phone-first. There is no reload button in that mode, so the links page refetches on `visibilitychange`.
 

@@ -73,9 +73,9 @@ export default function MapPage() {
   return (
     <div className="flex h-[calc(100dvh-12.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] sm:h-[calc(100vh-8.5rem)] flex-col">
       <div className="mb-6">
-        <h1 className="text-2xl font-semibold text-foreground">Map</h1>
-        <p className="text-muted-foreground">
-          Your knowledge graph — sources, topics, concepts, and entities
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Map</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          How your saved links connect through shared topics, concepts and people. Click a dot for details.
         </p>
       </div>
 
