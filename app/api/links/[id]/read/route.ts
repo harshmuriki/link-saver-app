@@ -15,7 +15,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
   const supabase = createAdminClient()
 
   const { data, error } = await supabase
-    .from('links')
+    .from('linksaver_links')
     .update({ is_read: true })
     .eq('id', id)
     .eq('user_id', auth.user.id)
@@ -41,7 +41,7 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
   const supabase = createAdminClient()
 
   const { data, error } = await supabase
-    .from('links')
+    .from('linksaver_links')
     .update({ is_read: false })
     .eq('id', id)
     .eq('user_id', auth.user.id)

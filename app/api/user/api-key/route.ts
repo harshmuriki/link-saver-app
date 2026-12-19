@@ -15,7 +15,7 @@ export async function GET() {
   }
 
   const { data, error } = await supabase
-    .from('users')
+    .from('linksaver_users')
     .select('api_key')
     .eq('id', user.id)
     .single()
@@ -44,7 +44,7 @@ export async function POST() {
   const newApiKey = generateApiKey()
 
   const { data, error } = await supabase
-    .from('users')
+    .from('linksaver_users')
     .update({ api_key: newApiKey })
     .eq('id', user.id)
     .select('api_key')

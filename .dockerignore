@@ -1,0 +1,8 @@
+node_modules
+.next
+.git
+.env*
+*.tsbuildinfo
+.superpowers
+pnpm-workspace.yaml
+scripts/notion-links.csv

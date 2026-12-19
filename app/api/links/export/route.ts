@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
   const supabase = createAdminClient()
 
   let query = supabase
-    .from('links')
+    .from('linksaver_links')
     .select('*')
     .eq('user_id', auth.user.id)
     .order('created_at', { ascending: false })

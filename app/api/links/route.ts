@@ -40,7 +40,7 @@ export async function GET(request: NextRequest) {
 
   // Build query
   let query = supabase
-    .from('links')
+    .from('linksaver_links')
     .select('*', { count: 'exact' })
     .eq('user_id', auth.user.id)
 
@@ -138,7 +138,7 @@ export async function POST(request: NextRequest) {
 
   // Upsert - update if exists, insert if not
   const { data, error } = await supabase
-    .from('links')
+    .from('linksaver_links')
     .upsert(
       {
         user_id: auth.user.id,
@@ -204,7 +204,7 @@ export async function DELETE(request: NextRequest) {
   const supabase = createAdminClient()
 
   const { error, count } = await supabase
-    .from('links')
+    .from('linksaver_links')
     .delete()
     .eq('user_id', auth.user.id)
     .in('id', ids)

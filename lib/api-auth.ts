@@ -28,7 +28,7 @@ export async function authenticateApiRequest(
 
   // Look up user by API key
   const { data: user, error } = await supabase
-    .from('users')
+    .from('linksaver_users')
     .select('id, email, api_key')
     .eq('api_key', apiKey)
     .single()

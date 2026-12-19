@@ -14,11 +14,11 @@ A simple, API-first link-saving application designed for Apple Shortcuts integra
 
 ## Tech Stack
 
-- **Framework**: Next.js 15 (App Router)
+- **Framework**: Next.js 16 (App Router)
 - **Database**: Supabase (PostgreSQL)
-- **Authentication**: API Key-based
+- **Authentication**: Pocket ID (OIDC via Supabase Auth) for the dashboard; API keys for Shortcuts and scripts
 - **UI**: shadcn/ui + Tailwind CSS
-- **Deployment**: Vercel
+- **Deployment**: Docker + Cloudflare Tunnel at links.harshmuriki.com (see `scripts/deploy.sh`)
 
 ---
 
@@ -60,111 +60,14 @@ pnpm install
 
 ### Step 4: Set Up the Database Schema
 
-1. In your Supabase project, go to **SQL Editor** (left sidebar)
-2. Click **New query**
-3. Copy and paste the following SQL, then click **Run**:
+Apply every file in `supabase/migrations/` in order (the baseline is `20261219120000_linksaver_baseline.sql`). In a hosted project paste them into **SQL Editor**; on a self-hosted Supabase run:
 
-```sql
--- Enable UUID extension
-CREATE EXTENSION IF NOT EXISTS "pgcrypto";
-
--- Users table (extends auth.users with API key)
-CREATE TABLE IF NOT EXISTS public.users (
-  id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
-  email TEXT NOT NULL,
-  api_key TEXT UNIQUE NOT NULL DEFAULT encode(gen_random_bytes(32), 'hex'),
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
--- Links table
-CREATE TABLE IF NOT EXISTS public.links (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
-  url TEXT NOT NULL,
-  title TEXT,
-  description TEXT,
-  image_url TEXT,
-  domain TEXT,
-  is_read BOOLEAN NOT NULL DEFAULT FALSE,
-  is_favorite BOOLEAN NOT NULL DEFAULT FALSE,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  UNIQUE(user_id, url)
-);
-
--- Create indexes for performance
-CREATE INDEX IF NOT EXISTS idx_links_user_id ON public.links(user_id);
-CREATE INDEX IF NOT EXISTS idx_links_created_at ON public.links(created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_links_domain ON public.links(domain);
-CREATE INDEX IF NOT EXISTS idx_links_is_read ON public.links(is_read);
-CREATE INDEX IF NOT EXISTS idx_links_is_favorite ON public.links(is_favorite);
-CREATE INDEX IF NOT EXISTS idx_users_api_key ON public.users(api_key);
-
--- Enable Row Level Security
-ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.links ENABLE ROW LEVEL SECURITY;
-
--- RLS Policies for users table
-CREATE POLICY "users_select_own" ON public.users FOR SELECT USING (auth.uid() = id);
-CREATE POLICY "users_insert_own" ON public.users FOR INSERT WITH CHECK (auth.uid() = id);
-CREATE POLICY "users_update_own" ON public.users FOR UPDATE USING (auth.uid() = id);
-CREATE POLICY "users_delete_own" ON public.users FOR DELETE USING (auth.uid() = id);
-
--- RLS Policies for links table
-CREATE POLICY "links_select_own" ON public.links FOR SELECT USING (auth.uid() = user_id);
-CREATE POLICY "links_insert_own" ON public.links FOR INSERT WITH CHECK (auth.uid() = user_id);
-CREATE POLICY "links_update_own" ON public.links FOR UPDATE USING (auth.uid() = user_id);
-CREATE POLICY "links_delete_own" ON public.links FOR DELETE USING (auth.uid() = user_id);
-
--- Trigger function to auto-create user profile on signup
-CREATE OR REPLACE FUNCTION public.handle_new_user()
-RETURNS TRIGGER
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
-BEGIN
-  INSERT INTO public.users (id, email)
-  VALUES (new.id, new.email)
-  ON CONFLICT (id) DO NOTHING;
-  RETURN new;
-END;
-$$;
-
--- Create trigger for new user signup
-DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
-CREATE TRIGGER on_auth_user_created
-  AFTER INSERT ON auth.users
-  FOR EACH ROW
-  EXECUTE FUNCTION public.handle_new_user();
-
--- Function to update updated_at timestamp
-CREATE OR REPLACE FUNCTION public.update_updated_at_column()
-RETURNS TRIGGER
-LANGUAGE plpgsql
-AS $$
-BEGIN
-  NEW.updated_at = NOW();
-  RETURN NEW;
-END;
-$$;
-
--- Triggers to auto-update updated_at
-DROP TRIGGER IF EXISTS update_users_updated_at ON public.users;
-CREATE TRIGGER update_users_updated_at
-  BEFORE UPDATE ON public.users
-  FOR EACH ROW
-  EXECUTE FUNCTION public.update_updated_at_column();
-
-DROP TRIGGER IF EXISTS update_links_updated_at ON public.links;
-CREATE TRIGGER update_links_updated_at
-  BEFORE UPDATE ON public.links
-  FOR EACH ROW
-  EXECUTE FUNCTION public.update_updated_at_column();
+```bash
+docker exec -i supabase-db psql -U postgres -d postgres -v ON_ERROR_STOP=1 --single-transaction \
+  < supabase/migrations/20261219120000_linksaver_baseline.sql
 ```
 
-You should see "Success. No rows returned" after running the query.
+All tables are prefixed `linksaver_` so the schema can share a database with other apps.
 
 ### Step 5: Get Your Supabase Credentials
 

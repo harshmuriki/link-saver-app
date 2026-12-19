@@ -25,7 +25,7 @@ export async function GET() {
   if ('error' in auth) return auth.error
 
   const { data, error } = await auth.supabase
-    .from('user_categories')
+    .from('linksaver_user_categories')
     .select('slug, created_at')
     .eq('user_id', auth.user.id)
     .order('slug', { ascending: true })
@@ -77,7 +77,7 @@ export async function POST(request: NextRequest) {
   }
 
   const { data, error } = await auth.supabase
-    .from('user_categories')
+    .from('linksaver_user_categories')
     .insert({ user_id: auth.user.id, slug })
     .select('slug, created_at')
     .single()
@@ -130,7 +130,7 @@ export async function DELETE(request: NextRequest) {
   }
 
   const { error: delErr } = await auth.supabase
-    .from('user_categories')
+    .from('linksaver_user_categories')
     .delete()
     .eq('user_id', auth.user.id)
     .eq('slug', slug)
@@ -140,7 +140,7 @@ export async function DELETE(request: NextRequest) {
   }
 
   const { error: linkErr } = await auth.supabase
-    .from('links')
+    .from('linksaver_links')
     .update({ category: null, updated_at: new Date().toISOString() })
     .eq('user_id', auth.user.id)
     .eq('category', slug)

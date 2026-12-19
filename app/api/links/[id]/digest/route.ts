@@ -27,7 +27,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
   const supabase = createAdminClient()
 
   const { data: link, error } = await supabase
-    .from('links')
+    .from('linksaver_links')
     .select('*')
     .eq('id', id)
     .eq('user_id', auth.user.id)

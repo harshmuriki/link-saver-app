@@ -1,0 +1,32 @@
+# LinkSaver at links.harshmuriki.com. Started by scripts/deploy.sh, which runs
+# under `sigillo run` so the secrets below come from the Sigillo project
+# "link-saver" (env prod) and are never written to disk.
+name: link-saver
+
+services:
+  web:
+    image: link-saver:${LINKSAVER_IMAGE_TAG:-latest}
+    container_name: link-saver-web
+    restart: unless-stopped
+    # Loopback only, for local checks. Public traffic arrives via the tunnel.
+    ports:
+      - "127.0.0.1:8176:3000"
+    environment:
+      NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:?}
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:?}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:?Set SUPABASE_SERVICE_ROLE_KEY in Sigillo}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      DIGEST_READER_PROFILE: ${DIGEST_READER_PROFILE:-}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.5.2
+    container_name: link-saver-cloudflared
+    restart: unless-stopped
+    # HTTP/2 over TCP: the host's QUIC path is unreliable (same as the Supabase tunnel).
+    command: tunnel --protocol http2 --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_LINKSAVER_TUNNEL_TOKEN:-}
+    depends_on:
+      web:
+        condition: service_healthy
