@@ -55,9 +55,9 @@ export function LinkFilters({
         )}
       </div>
 
-      <div className="flex gap-2">
+      <div className="flex gap-2 [&>*]:min-w-0">
         <Select value={filter} onValueChange={onFilterChange}>
-          <SelectTrigger className="w-[9.5rem] min-w-[9.5rem]">
+          <SelectTrigger className="flex-1 sm:flex-none sm:w-[9.5rem]">
             <SelectValue placeholder="Filter" />
           </SelectTrigger>
           <SelectContent>
@@ -74,7 +74,7 @@ export function LinkFilters({
         </Select>
 
         <Select value={sortBy} onValueChange={onSortChange}>
-          <SelectTrigger className="w-36">
+          <SelectTrigger className="flex-1 sm:flex-none sm:w-36">
             <SelectValue placeholder="Sort by" />
           </SelectTrigger>
           <SelectContent>
@@ -86,9 +86,9 @@ export function LinkFilters({
         </Select>
 
         <Select onValueChange={(v) => onExport(v as 'json' | 'csv' | 'html')}>
-          <SelectTrigger className="w-32">
-            <Download className="h-4 w-4 mr-2" />
-            <span>Export</span>
+          <SelectTrigger className="sm:w-32" aria-label="Export">
+            <Download className="h-4 w-4 sm:mr-2" />
+            <span className="hidden sm:inline">Export</span>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="json">JSON</SelectItem>

@@ -1,8 +1,12 @@
 import { authenticateApiRequest } from '@/lib/api-auth'
+import { digestLink } from '@/lib/digest'
 import { fetchUrlMetadata } from '@/lib/fetch-metadata'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { Link, PaginatedResponse } from '@/lib/types'
-import { NextRequest, NextResponse } from 'next/server'
+import { after, NextRequest, NextResponse } from 'next/server'
+
+// Leaves room for the digest that runs after the response (see POST).
+export const maxDuration = 60
 
 // GET /api/links - List links with filtering and pagination
 export async function GET(request: NextRequest) {
@@ -155,6 +159,18 @@ export async function POST(request: NextRequest) {
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 })
+  }
+
+  // Summarize after responding, so saving from Shortcuts stays fast. Best
+  // effort: a link is saved whether or not its digest can be generated.
+  if (process.env.OPENAI_API_KEY && !(data as Link).digest) {
+    after(async () => {
+      try {
+        await digestLink(data as Link)
+      } catch (err) {
+        console.error('digest after save failed', err)
+      }
+    })
   }
 
   return NextResponse.json({ data }, { status: 201 })

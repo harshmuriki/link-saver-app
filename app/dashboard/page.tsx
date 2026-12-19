@@ -73,9 +73,10 @@ export default function DashboardPage() {
     }
   }, [apiKey])
 
-  const fetchLinks = useCallback(async () => {
+  // `silent` refreshes in place without swapping the list for skeletons.
+  const fetchLinks = useCallback(async (silent = false) => {
     if (!apiKey) return
-    setLoading(true)
+    if (!silent) setLoading(true)
 
     const [sortField, sortOrder] = sortBy.split(':')
     const params = new URLSearchParams({
@@ -143,6 +144,19 @@ export default function DashboardPage() {
       fetchSnapshot()
     }
   }, [apiKey, fetchSnapshot])
+
+  // A home-screen app has no reload button and is resumed rather than
+  // reopened, so refresh when it comes back to the foreground.
+  useEffect(() => {
+    if (!apiKey) return
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return
+      fetchLinks(true)
+      fetchStats()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [apiKey, fetchLinks, fetchStats])
 
   // Fallback map: source node canonical_url -> its enrichment, for links
   // whose id has no direct enrichment entry.
@@ -258,6 +272,23 @@ export default function DashboardPage() {
       })
   }
 
+  // Not optimistic: the card shows its own progress and error state.
+  const handleDigest = useCallback(
+    async (id: string) => {
+      if (!apiKey) return
+      const res = await fetch(`/api/links/${id}/digest?api_key=${apiKey}`, {
+        method: 'POST',
+      })
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.data) {
+        throw new Error(json?.error ?? 'Could not summarize this link.')
+      }
+      const updated: Link = json.data
+      setLinks(prev => prev.map(link => (link.id === id ? updated : link)))
+    },
+    [apiKey]
+  )
+
   const handleDelete = (id: string) => {
     if (!apiKey) return
     
@@ -363,6 +394,7 @@ export default function DashboardPage() {
                         onToggleRead={handleToggleRead}
                         onSetCategory={handleSetCategory}
                         onDelete={handleDelete}
+                        onDigest={handleDigest}
                         enrichment={getEnrichment(link)}
                         hasSnapshot={snapshot !== null}
                       />
@@ -381,6 +413,7 @@ export default function DashboardPage() {
                   onToggleRead={handleToggleRead}
                   onSetCategory={handleSetCategory}
                   onDelete={handleDelete}
+                        onDigest={handleDigest}
                   enrichment={getEnrichment(link)}
                   hasSnapshot={snapshot !== null}
                 />

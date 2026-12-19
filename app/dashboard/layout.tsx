@@ -8,7 +8,7 @@ export default function DashboardLayout({
   return (
     <div className="min-h-screen bg-background">
       <DashboardNav />
-      <main className="container mx-auto px-4 py-6 max-w-6xl">
+      <main className="container mx-auto px-4 pt-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:pb-6 max-w-6xl">
         {children}
       </main>
     </div>
