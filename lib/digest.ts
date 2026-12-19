@@ -1,6 +1,6 @@
-import Anthropic from '@anthropic-ai/sdk'
-import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
-import * as z from 'zod/v4'
+import OpenAI from 'openai'
+import { zodTextFormat } from 'openai/helpers/zod'
+import { z } from 'zod'
 import { createAdminClient } from '@/lib/supabase/admin'
 import {
   detectLinkType,
@@ -11,7 +11,7 @@ import {
 import type { Link, LinkDigest } from '@/lib/types'
 
 /**
- * Server-side triage digests. One Claude call per link turns the page into a
+ * Server-side triage digests. One OpenAI call per link turns the page into a
  * short, type-specific summary (see lib/link-types.ts) stored on links.digest.
  *
  * Each type reads from the cheapest source that answers its questions:
@@ -19,14 +19,15 @@ import type { Link, LinkDigest } from '@/lib/types'
  * videos from the title and description, everything else from the page text.
  */
 
-const MODEL = 'claude-opus-5-5'
+// Override with OPENAI_DIGEST_MODEL to trade cost against quality.
+const MODEL = process.env.OPENAI_DIGEST_MODEL || 'gpt-5.4-mini'
 
 /** Page text beyond this is cut; the model is told when that happened. */
 const MAX_SOURCE_CHARS = 40_000
 const FETCH_TIMEOUT_MS = 8_000
 
 export type DigestErrorCode =
-  | 'not_configured' // no Anthropic credentials on the server
+  | 'not_configured' // no OpenAI API key on the server
   | 'no_column' // links.digest migration not applied
   | 'refused' // the model declined to summarize
   | 'failed'
@@ -268,55 +269,43 @@ export async function generateDigest(link: DigestInput): Promise<LinkDigest> {
     throw new DigestError('failed', 'Nothing could be read from this link.')
   }
 
-  // Resolves ANTHROPIC_API_KEY (or ANTHROPIC_AUTH_TOKEN) from the environment.
-  let client: Anthropic
+  // Reads OPENAI_API_KEY from the environment; throws when it is missing.
+  let client: OpenAI
   try {
-    client = new Anthropic()
+    client = new OpenAI()
   } catch {
-    throw new DigestError('not_configured', 'Summaries need ANTHROPIC_API_KEY set on the server.')
+    throw new DigestError('not_configured', 'Summaries need OPENAI_API_KEY set on the server.')
   }
 
   let response
   try {
-    response = await client.beta.messages.parse({
+    response = await client.responses.parse({
       model: MODEL,
-      max_tokens: 16000,
-      // If the model declines a request, the API retries it on a fallback model.
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-      system: systemPrompt(),
-      messages: [
-        {
-          role: 'user',
-          content: `URL: ${link.url}\nGuessed type: ${guessed}\n\n<content>\n${source.text}\n</content>`,
-        },
-      ],
-      output_config: {
-        effort: 'low',
-        format: zodOutputFormat(DigestSchema),
-      },
+      instructions: systemPrompt(),
+      input: `URL: ${link.url}\nGuessed type: ${guessed}\n\n<content>\n${source.text}\n</content>`,
+      text: { format: zodTextFormat(DigestSchema, 'link_digest') },
+      max_output_tokens: 8000,
     })
   } catch (error) {
-    if (error instanceof Anthropic.AuthenticationError) {
-      throw new DigestError('not_configured', 'The Anthropic API key on the server was rejected.')
+    if (error instanceof OpenAI.AuthenticationError) {
+      throw new DigestError('not_configured', 'The OpenAI API key on the server was rejected.')
     }
-    if (error instanceof Anthropic.RateLimitError) {
-      throw new DigestError('failed', 'Rate limited by the Anthropic API; try again shortly.')
+    if (error instanceof OpenAI.RateLimitError) {
+      throw new DigestError('failed', 'Rate limited or out of quota on the OpenAI API.')
     }
-    if (error instanceof Anthropic.APIError) {
-      throw new DigestError('failed', `Anthropic API error ${error.status ?? ''}: ${error.message}`)
-    }
-    // Missing credentials surface here, when the SDK builds the request.
-    if (error instanceof Anthropic.AnthropicError && /api[_ ]?key|auth/i.test(error.message)) {
-      throw new DigestError('not_configured', 'Summaries need ANTHROPIC_API_KEY set on the server.')
+    if (error instanceof OpenAI.APIError) {
+      throw new DigestError('failed', `OpenAI API error ${error.status ?? ''}: ${error.message}`)
     }
     throw error
   }
 
-  if (response.stop_reason === 'refusal') {
+  const refused = response.output.some(
+    item => item.type === 'message' && item.content.some(part => part.type === 'refusal')
+  )
+  if (refused) {
     throw new DigestError('refused', 'The model declined to summarize this link.')
   }
-  const parsed = response.parsed_output
+  const parsed = response.output_parsed
   if (!parsed) {
     throw new DigestError('failed', 'The model returned no usable digest.')
   }

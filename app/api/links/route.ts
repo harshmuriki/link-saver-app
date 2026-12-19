@@ -163,7 +163,7 @@ export async function POST(request: NextRequest) {
 
   // Summarize after responding, so saving from Shortcuts stays fast. Best
   // effort: a link is saved whether or not its digest can be generated.
-  if (process.env.ANTHROPIC_API_KEY && !(data as Link).digest) {
+  if (process.env.OPENAI_API_KEY && !(data as Link).digest) {
     after(async () => {
       try {
         await digestLink(data as Link)
