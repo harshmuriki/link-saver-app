@@ -23,7 +23,7 @@ pnpm start
 - **`next build` does not type-check** (`typescript.ignoreBuildErrors: true` in `next.config.mjs`). To type-check, run `pnpm exec tsc --noEmit` explicitly.
 - One-off import scripts (need `NEXT_PUBLIC_SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` in the environment): `pnpm exec tsx scripts/import-csv.ts <user_id>` reads `scripts/notion-links.csv`.
 
-Env vars live in `.env.local`: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`.
+Env vars live in `.env.local`: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `ANTHROPIC_API_KEY` (optional; enables digests).
 
 ## Architecture
 
@@ -58,6 +58,17 @@ A category is a lowercase slug (`^[a-z0-9_]{1,64}$`) stored on `links.category` 
 
 - `/dashboard/map` renders nodes/edges with `react-force-graph-2d` (`components/memory-graph.tsx`). The force engine mutates node/link objects in place, so always pass fresh copies.
 - The main links list joins `snapshot.enrichment` onto links client-side — by link id, falling back to matching a source node's `canonical_url` to `link.url`.
+
+### Link types and digests
+
+Two separate axes describe a link: its **category** (what the user intends to do with it, above) and its **type** (what it is: `paper`, `article`, `codebase`, `video`, `other`). Type is never stored on its own; `detectLinkType(url)` in `lib/link-types.ts` derives it from the URL, and that file also defines, per type, the triage questions ("points") and model guidance. To handle a new kind of link differently, add a type there and a source function in `lib/digest.ts`.
+
+`lib/digest.ts` (server only) writes a triage digest per link with one Claude call (`@anthropic-ai/sdk`, structured output via Zod; import Zod as `zod/v4` because the SDK helper requires it). Each type reads from a different source: arXiv API abstract for papers, GitHub API + README for codebases, title/description/oEmbed for videos (no transcript, so always `partial`), stripped page text otherwise. The result is stored in `links.digest` (JSONB, shape `LinkDigest`).
+
+- `POST /api/links` schedules the digest with `after()` so Shortcuts gets its response first; `POST /api/links/:id/digest` generates one on demand (the card's Summarize button).
+- It degrades on purpose: without `ANTHROPIC_API_KEY` or before the `link_digests` migration is applied, saving links still works and the on-demand route returns 503 with a `code`. Keep the digest write separate from the link upsert so capture can never fail because of it.
+- Optional env: `DIGEST_READER_PROFILE` (a sentence about the reader, used for the "why" line), `GITHUB_TOKEN` (higher GitHub API rate limit).
+- The card prefers `link.digest` over the older graph-snapshot `enrichment` summary.
 
 ### UI conventions
 

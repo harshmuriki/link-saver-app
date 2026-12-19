@@ -1,6 +1,21 @@
 /** Stored as a lowercase slug (e.g. general_info, research). Null means uncategorized. */
 export type LinkCategory = string | null
 
+export type DigestVerdict = 'read' | 'skim' | 'reference' | 'skip'
+
+/** AI triage summary stored on `links.digest`. `points` are type-specific. */
+export interface LinkDigest {
+  type: 'paper' | 'article' | 'codebase' | 'video' | 'other'
+  gist: string
+  why: string
+  verdict: DigestVerdict
+  points: { label: string; value: string }[]
+  /** True when the digest was written from limited text (e.g. only a page description). */
+  partial: boolean
+  model: string
+  generated_at: string
+}
+
 export interface Link {
   id: string
   user_id: string
@@ -12,6 +27,9 @@ export interface Link {
   is_read: boolean
   is_favorite: boolean
   category: LinkCategory
+  /** Absent until the link_digests migration is applied; null until generated. */
+  digest?: LinkDigest | null
+  digest_at?: string | null
   created_at: string
   updated_at: string
 }

@@ -272,6 +272,23 @@ export default function DashboardPage() {
       })
   }
 
+  // Not optimistic: the card shows its own progress and error state.
+  const handleDigest = useCallback(
+    async (id: string) => {
+      if (!apiKey) return
+      const res = await fetch(`/api/links/${id}/digest?api_key=${apiKey}`, {
+        method: 'POST',
+      })
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.data) {
+        throw new Error(json?.error ?? 'Could not summarize this link.')
+      }
+      const updated: Link = json.data
+      setLinks(prev => prev.map(link => (link.id === id ? updated : link)))
+    },
+    [apiKey]
+  )
+
   const handleDelete = (id: string) => {
     if (!apiKey) return
     
@@ -377,6 +394,7 @@ export default function DashboardPage() {
                         onToggleRead={handleToggleRead}
                         onSetCategory={handleSetCategory}
                         onDelete={handleDelete}
+                        onDigest={handleDigest}
                         enrichment={getEnrichment(link)}
                         hasSnapshot={snapshot !== null}
                       />
@@ -395,6 +413,7 @@ export default function DashboardPage() {
                   onToggleRead={handleToggleRead}
                   onSetCategory={handleSetCategory}
                   onDelete={handleDelete}
+                        onDigest={handleDigest}
                   enrichment={getEnrichment(link)}
                   hasSnapshot={snapshot !== null}
                 />

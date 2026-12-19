@@ -7,19 +7,43 @@ import {
   categoryLabel,
   isBuiltinCategorySlug,
 } from '@/lib/categories'
-import { Link, LinkCategory, LinkEnrichment } from '@/lib/types'
+import { detectLinkType, LINK_TYPE_SPECS, LinkType } from '@/lib/link-types'
+import { DigestVerdict, Link, LinkCategory, LinkEnrichment } from '@/lib/types'
 import {
   BookOpenCheck,
+  Code2,
   ExternalLink,
+  FileText,
   Globe,
+  GraduationCap,
   Info,
   Lightbulb,
+  Link2,
+  Loader2,
+  type LucideIcon,
+  PlayCircle,
+  Sparkles,
   Star,
   Tag,
   Trash2,
 } from 'lucide-react'
 import Image from 'next/image'
-import { memo, useCallback } from 'react'
+import { memo, useCallback, useState } from 'react'
+
+const TYPE_ICONS: Record<LinkType, LucideIcon> = {
+  paper: GraduationCap,
+  article: FileText,
+  codebase: Code2,
+  video: PlayCircle,
+  other: Link2,
+}
+
+const VERDICTS: Record<DigestVerdict, { label: string; className: string }> = {
+  read: { label: 'Worth a read', className: 'border-primary/40 text-primary' },
+  skim: { label: 'Skim', className: 'border-amber-400/40 text-amber-400' },
+  reference: { label: 'Reference', className: 'border-blue-400/40 text-blue-400' },
+  skip: { label: 'Skip', className: 'text-muted-foreground' },
+}
 
 interface LinkCardProps {
   link: Link
@@ -27,6 +51,8 @@ interface LinkCardProps {
   onToggleRead: (id: string, isRead: boolean) => void
   onSetCategory: (id: string, category: LinkCategory) => void
   onDelete: (id: string) => void
+  /** Generate the AI digest for this link; rejects with a readable message. */
+  onDigest: (id: string) => Promise<void>
   /** AI enrichment for this link, when a graph snapshot has processed it. */
   enrichment?: LinkEnrichment
   /** Whether a graph snapshot exists at all (even if this link has no enrichment yet). */
@@ -39,11 +65,30 @@ export const LinkCard = memo(function LinkCard({
   onToggleRead,
   onSetCategory,
   onDelete,
+  onDigest,
   enrichment,
   hasSnapshot,
 }: LinkCardProps) {
-  const summary = enrichment?.summary?.trim()
+  const digest = link.digest ?? null
+  // The digest is written for triage, so it wins over the snapshot summary.
+  const summary = digest?.gist || enrichment?.summary?.trim()
   const topics = enrichment?.topics ?? []
+  const linkType: LinkType = digest?.type ?? detectLinkType(link.url)
+  const TypeIcon = TYPE_ICONS[linkType]
+  const [digesting, setDigesting] = useState(false)
+  const [digestError, setDigestError] = useState<string | null>(null)
+
+  const handleDigest = useCallback(async () => {
+    setDigesting(true)
+    setDigestError(null)
+    try {
+      await onDigest(link.id)
+    } catch (err) {
+      setDigestError(err instanceof Error ? err.message : 'Could not summarize.')
+    } finally {
+      setDigesting(false)
+    }
+  }, [link.id, onDigest])
   const formatDate = (dateString: string) => {
     const date = new Date(dateString)
     return date.toLocaleDateString('en-US', {
@@ -122,7 +167,37 @@ export const LinkCard = memo(function LinkCard({
                 {link.title || link.url}
                 <ExternalLink className="h-3 w-3 flex-shrink-0 opacity-50" />
               </a>
-              {summary ? (
+              {digest ? (
+                <div className="mt-1.5 space-y-1.5 text-sm">
+                  <p className="text-foreground/90">{digest.gist}</p>
+                  <p className="text-muted-foreground">
+                    <Badge
+                      variant="outline"
+                      className={`mr-1.5 font-normal ${VERDICTS[digest.verdict].className}`}
+                    >
+                      {VERDICTS[digest.verdict].label}
+                    </Badge>
+                    {digest.why}
+                  </p>
+                  {digest.points.length > 0 && (
+                    <dl className="space-y-0.5 border-l border-border pl-3 text-muted-foreground">
+                      {digest.points.map(point => (
+                        <div key={point.label}>
+                          <dt className="inline font-medium text-foreground/80">
+                            {point.label}:{' '}
+                          </dt>
+                          <dd className="inline">{point.value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  )}
+                  {digest.partial && (
+                    <p className="text-xs text-muted-foreground/60 italic">
+                      Based on limited text from the page.
+                    </p>
+                  )}
+                </div>
+              ) : summary ? (
                 <p className="text-sm text-muted-foreground mt-1 line-clamp-2">
                   {summary}
                 </p>
@@ -147,6 +222,10 @@ export const LinkCard = memo(function LinkCard({
                 </div>
               )}
               <div className="flex items-center gap-3 mt-2 text-xs text-muted-foreground flex-wrap">
+                <span className="inline-flex items-center gap-1 text-foreground/70">
+                  <TypeIcon className="h-3 w-3" />
+                  {LINK_TYPE_SPECS[linkType].label}
+                </span>
                 {link.is_read && (
                   <span className="inline-flex items-center gap-1 text-green-500">
                     <BookOpenCheck className="h-3 w-3" />
@@ -238,6 +317,24 @@ export const LinkCard = memo(function LinkCard({
           </div>
         </div>
 
+        {!digest && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-7 shrink-0 px-2 text-xs"
+            onClick={handleDigest}
+            disabled={digesting}
+          >
+            {digesting ? (
+              <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" />
+            ) : (
+              <Sparkles className="h-3.5 w-3.5 mr-1" />
+            )}
+            {digesting ? 'Summarizing' : 'Summarize'}
+          </Button>
+        )}
+
         <Button
           type="button"
           variant="ghost"
@@ -249,6 +346,12 @@ export const LinkCard = memo(function LinkCard({
           Delete
         </Button>
       </div>
+
+      {digestError && (
+        <p className="px-4 pb-3 text-xs text-destructive" role="alert">
+          {digestError}
+        </p>
+      )}
     </Card>
   )
 })
